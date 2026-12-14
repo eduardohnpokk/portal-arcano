@@ -79,6 +79,23 @@ function getOracleTitle(system: OracleSystem): string {
   return ORACLE_OPTIONS.find((o) => o.id === system)?.title ?? system;
 }
 
+async function parseJsonSafely<T>(res: Response): Promise<T> {
+  const rawText = await res.text();
+  if (!rawText) {
+    throw new Error(
+      `Resposta vazia do servidor (HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ""}).`
+    );
+  }
+  try {
+    return JSON.parse(rawText) as T;
+  } catch {
+    const preview = rawText.replace(/\s+/g, " ").trim().slice(0, 180);
+    throw new Error(
+      `Erro HTTP ${res.status}: o servidor não retornou JSON válido (${preview}).`
+    );
+  }
+}
+
 function renderCastVisual(reading: OracleReading) {
   switch (reading.castData.system) {
     case "runas":
@@ -123,11 +140,11 @@ export default function OraculosPage() {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
       });
-      const data = (await res.json()) as {
+      const data = await parseJsonSafely<{
         ok: boolean;
         quota?: QuotaInfo;
         readings?: OracleReading[];
-      };
+      }>(res);
       if (res.ok && data.ok) {
         if (data.quota) setQuota(data.quota);
         if (data.readings) {
@@ -188,15 +205,17 @@ export default function OraculosPage() {
         }),
       });
 
-      const data = (await res.json()) as {
+      const data = await parseJsonSafely<{
         ok: boolean;
         error?: string;
         reading?: OracleReading;
         quota?: QuotaInfo;
-      };
+      }>(res);
 
       if (!res.ok || !data.ok || !data.reading) {
-        throw new Error(data.error || "Falha ao consultar o oráculo.");
+        throw new Error(
+          data.error || `Falha ao consultar o oráculo (HTTP ${res.status}).`
+        );
       }
 
       setActiveReading(data.reading);
@@ -233,7 +252,7 @@ export default function OraculosPage() {
         }),
       });
 
-      const data = (await res.json()) as { ok: boolean; notes?: string };
+      const data = await parseJsonSafely<{ ok: boolean; notes?: string }>(res);
       if (res.ok && data.ok) {
         const updatedNotes = data.notes ?? notesDraft;
         setActiveReading((prev) =>
