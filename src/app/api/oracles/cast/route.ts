@@ -14,6 +14,8 @@ const FREE_DAILY_LIMIT = 1;
 const PREMIUM_DAILY_LIMIT = 20;
 const MASTER_SILENT_DAILY_LIMIT = 25;
 
+export const maxDuration = 60;
+
 const ALLOWED_SYSTEMS: OracleSystem[] = [
   "runas",
   "iching",
