@@ -1,0 +1,98 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isMaster() {
+      return isAuthenticated() &&
+        request.auth.token.email == 'eduardohnpokk@gmail.com';
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Regra global de acesso total para a conta Master
+    match /{document=**} {
+      allow read, write: if isMaster();
+    }
+
+    // Documentos de usuários
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+
+      // Criação inicial apenas pelo próprio usuário, sem privilégios elevados
+      allow create: if isOwner(userId)
+        && request.resource.data.role == 'user'
+        && request.resource.data.subscription.tier == 'free';
+
+      // Usuários comuns não podem alterar subscription, role, nem profile após profileLocked == true
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['subscription', 'role'])
+        && (
+          resource.data.profile.profileLocked != true
+          || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['profile'])
+        );
+
+      allow delete: if false;
+
+      // Subcoleções do usuário
+      match /oracle_readings/{readingId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /family_members/{memberId} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+
+      match /annual_arcanas/{year} {
+        allow read: if isOwner(userId);
+        allow write: if false;
+      }
+    }
+
+    // Catálogos globais (somente leitura para usuários autenticados)
+    match /catalog_herbs/{herbId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /catalog_rituals/{ritualId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /catalog_oracles/{symbolId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    // Matches e mensagens do chat astrológico
+    match /matches/{matchId} {
+      allow read: if isAuthenticated()
+        && request.auth.uid in resource.data.participants;
+      allow create, update: if isAuthenticated()
+        && request.auth.uid in request.resource.data.participants;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAuthenticated()
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participants;
+        allow create: if isAuthenticated()
+          && request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participants
+          && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
+
+    // Logs de pagamento (apenas Admin SDK / Master)
+    match /payments_log/{eventId} {
+      allow read, write: if false;
+    }
+  }
+}

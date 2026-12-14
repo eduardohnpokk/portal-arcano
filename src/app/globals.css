@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+:root {
+  --background: #090A0F;
+  --foreground: #F3F4F6;
+  --card: #12141F;
+  --border: #23273D;
+  --gold: #D4AF37;
+  --indigo: #6366F1;
+  --emerald: #10B981;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-gold: var(--gold);
+  --color-indigo-celeste: var(--indigo);
+  --color-emerald-botanical: var(--emerald);
+
+  --font-serif: var(--font-cinzel), Georgia, serif;
+  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), monospace;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-serif);
+}
