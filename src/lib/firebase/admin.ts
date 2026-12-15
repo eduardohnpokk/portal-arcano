@@ -1,10 +1,31 @@
 import type { App } from "firebase-admin/app";
-import type { Auth } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
+
+const FIREBASE_JWKS = createRemoteJWKSet(
+  new URL(
+    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
+  )
+);
+
+export interface DecodedFirebaseIdToken extends JWTPayload {
+  uid: string;
+  sub: string;
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+  picture?: string;
+  user_id?: string;
+  auth_time?: number;
+  firebase?: {
+    identities?: Record<string, unknown>;
+    sign_in_provider?: string;
+    [key: string]: unknown;
+  };
+}
 
 let cachedApp: App | null = null;
 let cachedAppPromise: Promise<App> | null = null;
-let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
 
 function sanitizePrivateKey(rawKey?: string): string | undefined {
@@ -58,15 +79,39 @@ export async function getAdminApp(): Promise<App> {
   }
 }
 
-export async function getAdminAuth(): Promise<Auth> {
-  if (!cachedAuth) {
-    const [app, { getAuth }] = await Promise.all([
-      getAdminApp(),
-      import("firebase-admin/auth"),
-    ]);
-    cachedAuth = getAuth(app);
+export async function verifyFirebaseIdToken(
+  idToken: string
+): Promise<DecodedFirebaseIdToken> {
+  const token = idToken.trim();
+  if (!token) {
+    throw new Error("Token de autenticação ausente.");
   }
-  return cachedAuth;
+
+  const projectId =
+    process.env.FIREBASE_PROJECT_ID ||
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+
+  if (!projectId) {
+    throw new Error(
+      "FIREBASE_PROJECT_ID ou NEXT_PUBLIC_FIREBASE_PROJECT_ID não configurado."
+    );
+  }
+
+  const { payload } = await jwtVerify(token, FIREBASE_JWKS, {
+    issuer: `https://securetoken.google.com/${projectId}`,
+    audience: projectId,
+  });
+
+  if (typeof payload.sub !== "string" || !payload.sub) {
+    throw new Error("Token inválido: claim 'sub' ausente.");
+  }
+
+  return {
+    ...payload,
+    sub: payload.sub,
+    uid: payload.sub,
+    email: typeof payload.email === "string" ? payload.email : undefined,
+  };
 }
 
 export async function getAdminDb(): Promise<Firestore> {

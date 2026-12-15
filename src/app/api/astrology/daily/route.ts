@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+import { getAdminDb, verifyFirebaseIdToken } from "@/lib/firebase/admin";
 import { isMasterEmail, isPremiumOrMaster } from "@/lib/auth/master";
 import {
   calculateDailyTransits,
@@ -20,12 +20,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const [adminAuth, adminDb] = await Promise.all([
-      getAdminAuth(),
+    const idToken = authHeader.slice("Bearer ".length).trim();
+    const [decoded, adminDb] = await Promise.all([
+      verifyFirebaseIdToken(idToken),
       getAdminDb(),
     ]);
-    const idToken = authHeader.slice("Bearer ".length).trim();
-    const decoded = await adminAuth.verifyIdToken(idToken);
     const uid = decoded.uid;
     const email = decoded.email ?? "";
 

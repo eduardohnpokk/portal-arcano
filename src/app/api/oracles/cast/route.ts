@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+import { getAdminDb, verifyFirebaseIdToken } from "@/lib/firebase/admin";
 import { isMasterEmail, isPremiumOrMaster } from "@/lib/auth/master";
 import { castOracle } from "@/engines/oracles.engine";
 import { interpretOracleCast } from "@/lib/gemini/client";
@@ -39,8 +39,7 @@ async function authenticateRequest(request: NextRequest) {
   }
   const idToken = authHeader.slice("Bearer ".length).trim();
   if (!idToken) return null;
-  const adminAuth = await getAdminAuth();
-  return adminAuth.verifyIdToken(idToken);
+  return verifyFirebaseIdToken(idToken);
 }
 
 function resolveQuotaState(userDoc: UserDocument, isMaster: boolean, isPremium: boolean) {
