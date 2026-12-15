@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { adminDb } from "@/lib/firebase/admin";
+import { getAdminDb } from "@/lib/firebase/admin";
 import { isMasterEmail } from "@/lib/auth/master";
 import {
   getPaymentClient,
@@ -164,6 +164,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
+  const adminDb = await getAdminDb();
   const rawEventId = String(
     rawBody.id ??
       request.headers.get("x-request-id") ??

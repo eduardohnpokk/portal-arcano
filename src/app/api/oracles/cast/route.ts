@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { isMasterEmail, isPremiumOrMaster } from "@/lib/auth/master";
 import { castOracle } from "@/engines/oracles.engine";
 import { interpretOracleCast } from "@/lib/gemini/client";
@@ -39,6 +39,7 @@ async function authenticateRequest(request: NextRequest) {
   }
   const idToken = authHeader.slice("Bearer ".length).trim();
   if (!idToken) return null;
+  const adminAuth = await getAdminAuth();
   return adminAuth.verifyIdToken(idToken);
 }
 
@@ -81,6 +82,7 @@ export async function GET(request: NextRequest) {
 
     const uid = decoded.uid;
     const email = decoded.email ?? "";
+    const adminDb = await getAdminDb();
     const userRef = adminDb.collection("users").doc(uid);
     const userSnap = await userRef.get();
 
@@ -176,6 +178,7 @@ export async function POST(request: NextRequest) {
 
     const uid = decoded.uid;
     const email = decoded.email ?? "";
+    const adminDb = await getAdminDb();
     const userRef = adminDb.collection("users").doc(uid);
     const userSnap = await userRef.get();
 
@@ -325,7 +328,7 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    const readingRef = adminDb
+    const readingRef = (await getAdminDb())
       .collection("users")
       .doc(decoded.uid)
       .collection("oracle_readings")

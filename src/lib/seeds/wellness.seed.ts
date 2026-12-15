@@ -1,4 +1,4 @@
-import { adminDb } from "@/lib/firebase/admin";
+import { getAdminDb } from "@/lib/firebase/admin";
 import type { CatalogHerb, CatalogRitual } from "@/types";
 
 export const CATALOG_HERBS_SEED: CatalogHerb[] = [
@@ -1360,6 +1360,7 @@ export async function ensureWellnessCatalogsSeeded(): Promise<void> {
 
   seedPromise = (async () => {
     try {
+      const adminDb = await getAdminDb();
       const [herbsSnap, ritualsSnap] = await Promise.all([
         adminDb.collection("catalog_herbs").limit(1).get(),
         adminDb.collection("catalog_rituals").limit(1).get(),

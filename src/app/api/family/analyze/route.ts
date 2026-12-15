@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { isMasterEmail, isPremiumOrMaster } from "@/lib/auth/master";
 import {
   calculateFamilySystemicArcana,
@@ -66,6 +66,10 @@ async function authenticatePremiumUser(request: NextRequest): Promise<
     };
   }
 
+  const [adminAuth, adminDb] = await Promise.all([
+    getAdminAuth(),
+    getAdminDb(),
+  ]);
   const idToken = authHeader.slice("Bearer ".length).trim();
   const decoded = await adminAuth.verifyIdToken(idToken);
   const uid = decoded.uid;
@@ -112,6 +116,7 @@ async function authenticatePremiumUser(request: NextRequest): Promise<
 }
 
 async function loadFamilyMembers(uid: string): Promise<StoredFamilyMember[]> {
+  const adminDb = await getAdminDb();
   const snap = await adminDb
     .collection("users")
     .doc(uid)
@@ -328,6 +333,7 @@ export async function POST(request: NextRequest) {
       createdAt: new Date().toISOString(),
     };
 
+    const adminDb = await getAdminDb();
     const docRef = await adminDb
       .collection("users")
       .doc(authResult.uid)
@@ -376,6 +382,7 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
+    const adminDb = await getAdminDb();
     await adminDb
       .collection("users")
       .doc(authResult.uid)
